@@ -64,6 +64,7 @@ function desenhar() {
   else html = telaInicio(E, hoje, mesInicio);
   if (tela !== "rota") abertoEm = "";
 
+  document.body.dataset.tela = ["rotas","rota","custos","custo","motoristas","motorista","pagar","ajustes"].includes(tela) ? tela : "inicio";
   const foco = document.activeElement?.id;
   app.innerHTML = html;
   const secao = { rota: "rotas", custo: "custos", motorista: "motoristas", pagar: "motoristas", ajustes: "inicio" }[tela] || tela;

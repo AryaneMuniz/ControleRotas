@@ -169,3 +169,22 @@ export function resumoMes(E, mes) {
     porCategoria: Object.entries(porCategoria).sort((a, b) => b[1] - a[1]),
   };
 }
+
+// Resumo de cada motorista no mês: rotas feitas, km, quanto ganhou, quanto foi pago e o que falta pagar.
+// Entra quem está ativo ou teve movimento no mês. Ordem: quem tem mais a pagar primeiro, depois por nome.
+export function porMotorista(E, mes) {
+  return E.motoristas.map((m) => {
+    const rotas = E.rotas.filter((r) => r.motoristaId === m.id && r.status === "feita" && mesDe(r.data) === mes);
+    const pago = E.pagamentos.filter((p) => p.motoristaId === m.id && mesDe(p.data) === mes).reduce((s, p) => s + (p.valor || 0), 0);
+    return {
+      m,
+      rotas: rotas.length,
+      km: rotas.reduce((s, r) => s + (Number(r.km) || 0), 0),
+      ganhou: rotas.reduce((s, r) => s + (r.valorMotorista || 0), 0),
+      pago,
+      aPagar: pendentes(E, m.id).total,
+    };
+  })
+    .filter((x) => x.m.ativo || x.rotas || x.pago || x.aPagar)
+    .sort((a, b) => b.aPagar - a.aPagar || a.m.nome.localeCompare(b.m.nome, "pt-BR"));
+}

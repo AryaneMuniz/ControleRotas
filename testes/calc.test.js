@@ -102,3 +102,22 @@ test("lembrete na agenda", () => {
   assert.match(ics, /TRIGGER:-P1D/);
   assert.match(ics, /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/);
 });
+
+test("resumo por motorista", async () => {
+  const { porMotorista } = await import("../js/calc.js");
+  const E = {
+    motoristas: [{ id: "m1", nome: "Zeca", ativo: true }, { id: "m2", nome: "Beto", ativo: true }, { id: "m3", nome: "Antigo", ativo: false }],
+    rotas: [
+      { id: "r1", motoristaId: "m1", data: "2026-12-02", status: "feita", valorMotorista: 10000, km: 40, pagamentoId: "p1" },
+      { id: "r2", motoristaId: "m1", data: "2026-12-09", status: "feita", valorMotorista: 12000, km: "35" },
+      { id: "r3", motoristaId: "m2", data: "2026-11-30", status: "feita", valorMotorista: 9000 },
+      { id: "r4", motoristaId: "m2", data: "2026-12-10", status: "planejada", valorMotorista: 9000 },
+    ],
+    custos: [{ id: "c1", motoristaId: "m1", data: "2026-12-09", valor: 2500, reembolsar: true }],
+    pagamentos: [{ id: "p1", motoristaId: "m1", data: "2026-12-05", valor: 10000 }],
+  };
+  const l = porMotorista(E, "2026-12");
+  assert.deepEqual(l.map((x) => x.m.nome), ["Zeca", "Beto"]);
+  assert.deepEqual([l[0].rotas, l[0].km, l[0].ganhou, l[0].pago, l[0].aPagar], [2, 75, 22000, 10000, 14500]);
+  assert.deepEqual([l[1].rotas, l[1].ganhou, l[1].aPagar], [0, 0, 9000]);
+});

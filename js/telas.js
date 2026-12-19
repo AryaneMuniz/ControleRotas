@@ -3,7 +3,7 @@
 
 import {
   FREQUENCIAS, DIAS_SEMANA, reais, paraCampo, quando, dataCurta, nomeMes, mesDe,
-  vencimento, custosDoMes, resumoMes, descreverFrequencia, proximoDia, diasEntre,
+  vencimento, custosDoMes, resumoMes, porMotorista, descreverFrequencia, proximoDia, diasEntre,
 } from "./calc.js";
 import { icone } from "./icones.js";
 
@@ -40,6 +40,7 @@ export function telaInicio(E, hoje, mes) {
   const pag = ativos(E).map((m) => ({ m, v: vencimento(E, m, hoje) })).filter((x) => x.v.status !== "nada").sort((a, b) => (a.v.data < b.v.data ? -1 : 1));
   const deHoje = E.rotas.filter((r) => r.data === hoje).sort((a, b) => (a.status > b.status ? -1 : 1));
   const r = resumoMes(E, mes);
+  const pm = porMotorista(E, mes);
   const maior = Math.max(r.recebido, r.motoristas, r.fixos, r.variaveis, 1);
   const linha = (rot, v, cls) => `<div class="barra-linha"><span>${rot}</span><b>${reais(v)}</b><i class="${cls}" style="width:${(v / maior) * 100}%"></i></div>`;
 
@@ -85,7 +86,18 @@ export function telaInicio(E, hoje, mes) {
     ${linha("Custos variáveis", r.variaveis, "c-var")}
     ${r.porCategoria.length ? `<h3>Para onde foi o dinheiro</h3>
       ${r.porCategoria.map(([cat, v]) => `<div class="barra-linha fina"><span>${esc(cat)}</span><b>${reais(v)}</b><i class="c-mot" style="width:${(v / r.porCategoria[0][1]) * 100}%"></i></div>`).join("")}` : ""}
-  </section>`;
+  </section>
+
+  ${pm.length ? `
+  <section class="bloco">
+    <h2>Motoristas em ${nomeMes(mes).toLowerCase()}</h2>
+    ${pm.map((x) => `
+      <a class="item mot-mes" href="#motorista-${x.m.id}">
+        <span class="princ"><b>${esc(x.m.nome)}</b>
+          <small>${x.rotas} rota(s)${E.campos.km && x.km ? ` · ${x.km.toLocaleString("pt-BR")} km` : ""} · ganhou ${reais(x.ganhou)} · pago ${reais(x.pago)}</small></span>
+        <span class="valor">${x.aPagar ? `${reais(x.aPagar)}<em class="selo breve">A pagar</em>` : `<em class="selo feita">Em dia</em>`}</span>
+      </a>`).join("")}
+  </section>` : ""}`;
 }
 
 // ---------- Rotas ----------

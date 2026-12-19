@@ -225,3 +225,14 @@ dialog pre { white-space: pre-wrap; font: 15px/1.5 "Barlow", sans-serif; backgro
 .aviso-copia { border: 2px dashed var(--branco); }
 .aviso-copia p { margin-top: 0; }
 .form > h2:first-child { margin-top: 0; }
+
+/* ---------- Telas largas (tablet deitado, computador) ---------- */
+@media (min-width: 1000px) {
+  body[data-tela=inicio] main, body[data-tela=ajustes] main, body[data-tela=motoristas] main, body[data-tela=custos] main, body[data-tela=rotas] main { max-width: 1180px; }
+  body[data-tela=inicio] main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  body[data-tela=inicio] main > .topo, body[data-tela=inicio] main > .aviso-copia, body[data-tela=inicio] main > .boas-vindas { grid-column: 1 / -1; }
+  body[data-tela=ajustes] main { columns: 2; column-gap: 16px; }
+  body[data-tela=ajustes] main > .bloco { break-inside: avoid; display: inline-block; width: 100%; }
+  body[data-tela=ajustes] main > .topo { column-span: all; }
+  .abas { padding-inline: max(6px, calc((100vw - 760px) / 2)); }
+}
