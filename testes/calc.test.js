@@ -1,0 +1,104 @@
+// Rodar: node --test testes/   (nomes e valores inventados: o repositório é público)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { centavos, reais, proximoDia, vencimento, custosDoMes, resumoMes, somaDias, diasEntre, somaMes, descreverFrequencia } from "../js/calc.js";
+import { regra, arquivoAgenda } from "../js/agenda.js";
+
+test("dinheiro", () => {
+  assert.equal(centavos("1.234,56"), 123456);
+  assert.equal(centavos("80"), 8000);
+  assert.equal(centavos("12.5"), 1250);
+  assert.equal(centavos("R$ 45,90"), 4590);
+  assert.equal(centavos(""), 0);
+  assert.equal(centavos("abc"), 0);
+  assert.equal(reais(123456).replace(/\s/g, " "), "R$ 1.234,56");
+});
+
+test("datas", () => {
+  assert.equal(somaDias("2026-12-30", 3), "2027-01-02");
+  assert.equal(diasEntre("2026-12-19", "2027-01-02"), 14);
+  assert.equal(somaMes("2026-12", 1), "2027-01");
+  assert.equal(somaMes("2026-01", -1), "2025-12");
+});
+
+test("próximo dia de pagamento", () => {
+  // 19/12/2026 é sábado
+  assert.equal(proximoDia({ freq: "semanal", dia: 5 }, "2026-12-19"), "2026-12-25"); // sexta
+  assert.equal(proximoDia({ freq: "semanal", dia: 6 }, "2026-12-19"), "2026-12-19"); // hoje mesmo
+  assert.equal(proximoDia({ freq: "duas", inicio: "2026-12-04" }, "2026-12-19"), "2027-01-01");
+  assert.equal(proximoDia({ freq: "duas", inicio: "2027-01-15" }, "2026-12-19"), "2027-01-01"); // anda para trás também
+  assert.equal(proximoDia({ freq: "mensal", dias: [5, 20] }, "2026-12-19"), "2026-12-20");
+  assert.equal(proximoDia({ freq: "mensal", dias: [5, 20] }, "2026-12-21"), "2027-01-05");
+  assert.equal(proximoDia({ freq: "mensal", dias: [31] }, "2027-02-10"), "2027-02-28"); // último dia
+  assert.equal(proximoDia({ freq: "rota" }, "2026-12-19"), "2026-12-19");
+});
+
+test("texto da frequência", () => {
+  assert.equal(descreverFrequencia({ freq: "semanal", dia: 5 }), "Toda sexta");
+  assert.equal(descreverFrequencia({ freq: "semanal", dia: 6 }), "Todo sábado");
+  assert.equal(descreverFrequencia({ freq: "mensal", dias: [5, 31] }), "Todo dia 5 e último");
+});
+
+const base = () => ({
+  motoristas: [{ id: "m1", nome: "Carlos", freq: "semanal", dia: 5 }],
+  rotas: [
+    { id: "r1", data: "2026-12-14", motoristaId: "m1", status: "feita", valorMotorista: 15000, valorCobrado: 40000, km: 120 },
+    { id: "r2", data: "2026-12-16", motoristaId: "m1", status: "feita", valorMotorista: 15000, valorCobrado: 38000, km: 90 },
+    { id: "r3", data: "2026-12-20", motoristaId: "m1", status: "planejada", valorMotorista: 15000 },
+    { id: "r4", data: "2026-12-10", motoristaId: "m1", status: "feita", valorMotorista: 15000, pagamentoId: "p1", valorCobrado: 30000 },
+  ],
+  custos: [
+    { id: "c1", data: "2026-12-15", tipo: "variavel", cat: "Combustível", valor: 25000, motoristaId: "m1", reembolsar: true },
+    { id: "c2", data: "2026-11-05", tipo: "fixo", cat: "Seguro", valor: 50000, repete: true },
+    { id: "c3", data: "2026-12-02", tipo: "variavel", cat: "Pedágio", valor: 1800 },
+    { id: "c4", data: "2026-10-31", tipo: "fixo", cat: "Aluguel", valor: 120000, repete: true, fim: "2026-11" },
+  ],
+});
+
+test("quanto e quando pagar", () => {
+  const E = base();
+  const v = vencimento(E, E.motoristas[0], "2026-12-19");
+  assert.equal(v.total, 15000 + 15000 + 25000); // 2 rotas feitas não pagas + reembolso
+  assert.deepEqual(v.rotas.map((r) => r.id), ["r1", "r2"]);
+  assert.equal(v.data, "2026-12-18"); // primeira sexta depois da rota mais antiga (14/12)
+  assert.equal(v.status, "atrasado");
+  assert.equal(vencimento(E, E.motoristas[0], "2026-12-17").status, "breve");
+  // tudo pago → nada
+  E.rotas.forEach((r) => (r.pagamentoId = "x"));
+  E.custos[0].pagamentoId = "x";
+  assert.equal(vencimento(E, E.motoristas[0], "2026-12-19").status, "nada");
+});
+
+test("custos que se repetem", () => {
+  const E = base();
+  const dez = custosDoMes(E, "2026-12");
+  assert.deepEqual(dez.map((c) => c.id).sort(), ["c1", "c2", "c3"]); // aluguel terminou em novembro
+  assert.equal(dez.find((c) => c.id === "c2").data, "2026-12-05");
+  assert.equal(custosDoMes(E, "2026-11").find((c) => c.id === "c4").data, "2026-11-30"); // dia 31 → 30
+  assert.equal(custosDoMes(E, "2026-10").length, 1);
+});
+
+test("resumo do mês", () => {
+  const r = resumoMes(base(), "2026-12");
+  assert.equal(r.rotas, 3);
+  assert.equal(r.km, 210);
+  assert.equal(r.recebido, 108000);
+  assert.equal(r.motoristas, 45000);
+  assert.equal(r.fixos, 50000);
+  assert.equal(r.variaveis, 26800);
+  assert.equal(r.resultado, 108000 - 45000 - 50000 - 26800);
+  assert.deepEqual(r.porCategoria[0], ["Seguro", 50000]);
+});
+
+test("lembrete na agenda", () => {
+  assert.equal(regra({ freq: "semanal", dia: 5 }), "FREQ=WEEKLY;BYDAY=FR");
+  assert.equal(regra({ freq: "duas", inicio: "2026-12-18" }), "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR");
+  assert.equal(regra({ freq: "mensal", dias: [5, 31] }), "FREQ=MONTHLY;BYMONTHDAY=5,-1");
+  assert.equal(regra({ freq: "rota" }), null);
+  const ics = arquivoAgenda([{ id: "m1", nome: "Carlos, o Rápido", freq: "semanal", dia: 5 }], { hoje: "2026-12-19", hora: "08:00", agora: new Date(Date.UTC(2026, 11, 19, 12)) });
+  assert.match(ics, /DTSTART:20261225T080000\r\n/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=FR\r\n/);
+  assert.match(ics, /SUMMARY:Pagar Carlos\\, o Rápido\r\n/);
+  assert.match(ics, /TRIGGER:-P1D/);
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/);
+});
