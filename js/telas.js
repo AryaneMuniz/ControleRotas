@@ -2,8 +2,8 @@
 // Todo texto digitado passa pelo esc() antes de virar HTML.
 
 import {
-  CATEGORIAS, FREQUENCIAS, DIAS_SEMANA, reais, paraCampo, quando, dataCurta, nomeMes, mesDe,
-  vencimento, custosDoMes, resumoMes, descreverFrequencia, proximoDia,
+  FREQUENCIAS, DIAS_SEMANA, reais, paraCampo, quando, dataCurta, nomeMes, mesDe,
+  vencimento, custosDoMes, resumoMes, descreverFrequencia, proximoDia, diasEntre,
 } from "./calc.js";
 import { icone } from "./icones.js";
 
@@ -44,8 +44,14 @@ export function telaInicio(E, hoje, mes) {
   const linha = (rot, v, cls) => `<div class="barra-linha"><span>${rot}</span><b>${reais(v)}</b><i class="${cls}" style="width:${(v / maior) * 100}%"></i></div>`;
 
   const vazioTudo = !E.motoristas.length && !E.rotas.length && !E.custos.length;
+  const semCopia = !vazioTudo && Number(E.lembrarBackup) > 0 && (!E.ultimoBackup || diasEntre(E.ultimoBackup, hoje) >= Number(E.lembrarBackup));
   return `
   ${topo(E.empresa ? esc(E.empresa) : "Controle de Rotas", { extra: `<a class="icone-bt" href="#ajustes" aria-label="Ajustes">${icone("ajustes")}</a>` })}
+  ${semCopia ? `
+  <section class="bloco aviso-copia">
+    <p><b>Faça uma cópia de segurança.</b> ${E.ultimoBackup ? `A última foi ${quando(E.ultimoBackup, hoje)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
+    <button class="botao pequeno" data-acao="backup">${icone("baixar")} Baixar cópia agora</button>
+  </section>` : ""}
   ${vazioTudo ? `
   <section class="bloco boas-vindas">
     <h2>Vamos começar</h2>
@@ -69,9 +75,11 @@ export function telaInicio(E, hoje, mes) {
 
   <section class="bloco">
     ${seletorMes(mes, "mesInicio")}
-    <div class="resultado"><span>Resultado do mês</span><b class="${r.resultado < 0 ? "neg" : ""}">${reais(r.resultado)}</b>
-      <small>${r.rotas} rota(s) feita(s)${r.km ? ` · ${r.km.toLocaleString("pt-BR")} km` : ""}</small></div>
-    ${linha("Recebido das rotas", r.recebido, "c-rec")}
+    ${E.campos.cobrado
+      ? `<div class="resultado"><span>Resultado do mês</span><b class="${r.resultado < 0 ? "neg" : ""}">${reais(r.resultado)}</b>`
+      : `<div class="resultado"><span>Gasto no mês</span><b>${reais(r.gastos)}</b>`}
+      <small>${r.rotas} rota(s) feita(s)${r.km && E.campos.km ? ` · ${r.km.toLocaleString("pt-BR")} km` : ""}</small></div>
+    ${E.campos.cobrado ? linha("Recebido das rotas", r.recebido, "c-rec") : ""}
     ${linha("Motoristas", r.motoristas, "c-mot")}
     ${linha("Custos fixos", r.fixos, "c-fix")}
     ${linha("Custos variáveis", r.variaveis, "c-var")}
@@ -117,7 +125,7 @@ export function telaRota(E, r, novo, hoje) {
     <input id="rNome" data-r="nome" autocomplete="off" placeholder="Ex.: Centro + Zona Sul" value="${esc(r.nome)}">
     <div class="duas">
       <div><label for="rData">Dia</label><input type="date" id="rData" data-r="data" value="${r.data}"></div>
-      <div><label for="rKm">Km (opcional)</label><input id="rKm" data-r="km" inputmode="numeric" value="${esc(r.km || "")}"></div>
+      ${E.campos.km ? `<div><label for="rKm">Km (opcional)</label><input id="rKm" data-r="km" inputmode="numeric" value="${esc(r.km || "")}"></div>` : ""}
     </div>
     <label for="rMot">Motorista</label>
     <select id="rMot" data-r="motoristaId"${trava}>
@@ -126,9 +134,10 @@ export function telaRota(E, r, novo, hoje) {
     </select>
     <div class="duas">
       <div><label for="rValMot">Pagar ao motorista</label><input id="rValMot" data-r="valorMotorista" inputmode="decimal" placeholder="0,00" value="${paraCampo(r.valorMotorista)}"${trava}></div>
-      <div><label for="rValCob">Recebido pela rota</label><input id="rValCob" data-r="valorCobrado" inputmode="decimal" placeholder="opcional" value="${paraCampo(r.valorCobrado)}"></div>
+      ${E.campos.cobrado ? `<div><label for="rValCob">Recebido pela rota</label><input id="rValCob" data-r="valorCobrado" inputmode="decimal" placeholder="opcional" value="${paraCampo(r.valorCobrado)}"></div>` : ""}
     </div>
 
+    ${E.campos.paradas ? `
     <h2>Paradas <small>${r.paradas.length}</small></h2>
     <div class="paradas">
       ${r.paradas.map((p, i) => `
@@ -145,10 +154,10 @@ export function telaRota(E, r, novo, hoje) {
       <textarea id="novaParada" rows="1" autocomplete="off" placeholder="Endereço, cliente ou bairro"></textarea>
       <button class="botao" data-acao="paradaAdd">${icone("mais")}<span class="oculto">Adicionar parada</span></button>
     </div>
-    <p class="dica">Dá para colar várias de uma vez, uma por linha.</p>
+    <p class="dica">Dá para colar várias de uma vez, uma por linha.</p>` : ""}
 
-    <label for="rObs">Observação</label>
-    <textarea id="rObs" data-r="obs" rows="2">${esc(r.obs || "")}</textarea>
+    ${E.campos.obs ? `<label for="rObs">Observação</label>
+    <textarea id="rObs" data-r="obs" rows="2">${esc(r.obs || "")}</textarea>` : ""}
 
     <div class="acoes">
       ${novo
@@ -185,7 +194,7 @@ export function telaCustos(E, mes) {
 }
 
 export function telaCusto(E, c, novo) {
-  const cats = CATEGORIAS[c.tipo === "fixo" ? "fixo" : "variavel"];
+  const cats = E.categorias[c.tipo === "fixo" ? "fixo" : "variavel"];
   return `
   ${topo(novo ? "Lançar custo" : "Custo", { voltar: "#custos" })}
   <section class="bloco form">
@@ -324,26 +333,103 @@ export function telaPagar(E, m, hoje) {
 }
 
 // ---------- Ajustes ----------
+export const CORES = {
+  laranja: { nome: "Laranja", cor: "#ff5a2c", escuro: "#c63d16", sobre: "#ffffff" },
+  vermelho: { nome: "Vermelho", cor: "#e8343f", escuro: "#b3202a", sobre: "#ffffff" },
+  azul: { nome: "Azul", cor: "#3d8bff", escuro: "#2462c4", sobre: "#ffffff" },
+  roxo: { nome: "Roxo", cor: "#9a6bff", escuro: "#6c42d4", sobre: "#ffffff" },
+  rosa: { nome: "Rosa", cor: "#ff4f9a", escuro: "#c42d70", sobre: "#ffffff" },
+  amarelo: { nome: "Amarelo", cor: "#ffc23d", escuro: "#d99a12", sobre: "#121418" },
+  branco: { nome: "Branco", cor: "#f5f6f8", escuro: "#c9ccd2", sobre: "#121418" },
+};
+export const LETRAS = { normal: "Normal", grande: "Grande", maior: "Maior" };
+
+const chave = (path, rot, ligado) => `<label class="ck" for="aj-${path.replace(".", "-")}"><input type="checkbox" id="aj-${path.replace(".", "-")}" data-aj="${path}"${marc(ligado)}><span>${rot}</span></label>`;
+
 export function telaAjustes(E) {
+  const listaCat = (tipo, titulo) => `
+    <h3>${titulo}</h3>
+    <div class="cats">
+      ${E.categorias[tipo].map((c, i) => `<div class="cat">
+        <label for="cat-${tipo}-${i}" class="oculto">${titulo} ${i + 1}</label>
+        <input id="cat-${tipo}-${i}" data-cat="${tipo}" data-i="${i}" autocomplete="off" value="${esc(c)}">
+        <button class="icone-bt" data-acao="catTira" data-tipo="${tipo}" data-i="${i}" aria-label="Tirar ${esc(c)}"${E.categorias[tipo].length > 1 ? "" : " disabled"}>${icone("lixo")}</button>
+      </div>`).join("")}
+    </div>
+    <button class="chip" data-acao="catAdd" data-tipo="${tipo}">${icone("mais")} Nova categoria</button>`;
   return `
   ${topo("Ajustes", { voltar: "#inicio" })}
   <section class="bloco form">
-    <label for="aEmpresa">Nome da empresa (aparece no topo)</label>
+    <h2>Empresa</h2>
+    <label for="aEmpresa">Nome (aparece no topo e no recibo)</label>
     <input id="aEmpresa" autocomplete="off" value="${esc(E.empresa)}">
-    <label for="aHora">Hora do lembrete de pagamento</label>
-    <input type="time" id="aHora" value="${E.hora}">
+    <label for="aRodape">Texto no fim do recibo (opcional)</label>
+    <input id="aRodape" autocomplete="off" placeholder="Ex.: Obrigado pelo trabalho!" value="${esc(E.rodape)}">
   </section>
-  <section class="bloco">
+
+  <section class="bloco form">
     <h2>Lembrete de pagamento</h2>
-    <p>Em Motoristas, toque em <b>Lembrete na agenda</b>. O celular baixa um arquivo de agenda: abra a notificação do download e escolha <b>Agenda</b> (Samsung) ou <b>Google Agenda</b>. O evento se repete no dia de pagar e avisa na hora escolhida e um dia antes, mesmo com o app fechado.</p>
-    <p class="dica">Mudou o dia de pagamento de alguém? Faça o lembrete de novo e apague o antigo na agenda.</p>
+    <label for="aHora">Hora do aviso</label>
+    <input type="time" id="aHora" value="${E.hora}">
+    <p class="rotulo">Avisar</p>
+    ${chave("avisos.noDia", "No dia do pagamento", E.avisos.noDia)}
+    ${chave("avisos.vespera", "1 dia antes", E.avisos.vespera)}
+    ${chave("avisos.doisDias", "2 dias antes", E.avisos.doisDias)}
+    <label for="aBreve">Mostrar como "em breve" quando faltar até</label>
+    <select id="aBreve" data-aj="diasBreve">${[1, 2, 3, 5, 7].map((n) => `<option value="${n}"${sel(Number(E.diasBreve) === n)}>${n} dia${n > 1 ? "s" : ""}</option>`).join("")}</select>
+    <p class="dica">Em Motoristas, toque em <b>Lembrete na agenda</b>: o celular baixa um arquivo de agenda. Abra a notificação do download e escolha <b>Agenda</b> (Samsung) ou use <b>Google Agenda</b>. O evento se repete no dia de pagar e avisa mesmo com o app fechado. Mudou a hora, os avisos ou o dia de alguém? Faça o lembrete de novo e apague o antigo na agenda.</p>
   </section>
+
+  <section class="bloco form">
+    <h2>Campos da rota</h2>
+    <p class="dica">Desligue o que não usa: some da tela de rota e do resumo.</p>
+    ${chave("campos.cobrado", "Recebido pela rota (para ver o resultado do mês)", E.campos.cobrado)}
+    ${chave("campos.km", "Km rodados", E.campos.km)}
+    ${chave("campos.paradas", "Paradas", E.campos.paradas)}
+    ${chave("campos.obs", "Observação", E.campos.obs)}
+  </section>
+
+  <section class="bloco form">
+    <h2>Categorias de custo</h2>
+    ${listaCat("fixo", "Custos fixos")}
+    ${listaCat("variavel", "Custos variáveis")}
+    <p class="dica">Renomear aqui não muda custos já lançados.</p>
+  </section>
+
+  <section class="bloco form" id="formPadrao" data-freq="${E.padrao.freq}">
+    <h2>Motorista novo já vem com</h2>
+    <label for="aPadFreq">Quando paga</label>
+    <select id="aPadFreq" data-aj="padrao.freq">${Object.entries(FREQUENCIAS).map(([k, t]) => `<option value="${k}"${sel(k === E.padrao.freq)}>${t}</option>`).join("")}</select>
+    <div class="so-semanal so-duas">
+      <label for="aPadDia">Dia da semana</label>
+      <select id="aPadDia" data-aj="padrao.dia">${DIAS_SEMANA.map((t, i) => `<option value="${i}"${sel(Number(E.padrao.dia) === i)}>${t}</option>`).join("")}</select>
+    </div>
+    <label for="aPadValor">Valor por rota</label>
+    <input id="aPadValor" data-aj="padrao.valorRota" data-dinheiro inputmode="decimal" placeholder="0,00" value="${paraCampo(E.padrao.valorRota)}">
+  </section>
+
+  <section class="bloco form">
+    <h2>Aparência</h2>
+    <p class="rotulo">Tamanho da letra</p>
+    <div class="segmento tres" role="radiogroup" aria-label="Tamanho da letra">
+      ${Object.entries(LETRAS).map(([k, t]) => `<label><input type="radio" name="aLetra" value="${k}"${marc(E.letra === k)}><span>${t}</span></label>`).join("")}
+    </div>
+    <p class="rotulo">Cor de destaque</p>
+    <div class="cores" role="radiogroup" aria-label="Cor de destaque">
+      ${Object.entries(CORES).map(([k, c]) => `<label title="${c.nome}"><input type="radio" name="aCor" value="${k}"${marc(E.cor === k)}><span style="background:${c.cor}"></span><small>${c.nome}</small></label>`).join("")}
+    </div>
+  </section>
+
   <section class="bloco">
     <h2>Cópia de segurança</h2>
-    <p class="dica">Os dados ficam só neste aparelho. Para usar no celular e no tablet, baixe a cópia em um e restaure no outro. Guarde uma cópia no Drive de vez em quando.</p>
+    <p class="dica">Os dados ficam só neste aparelho. Para usar no celular e no tablet, baixe a cópia em um e restaure no outro. Guarde a cópia no Drive ou mande para você no WhatsApp.</p>
+    <p>Última cópia: <b>${E.ultimoBackup ? E.ultimoBackup.split("-").reverse().join("/") : "nenhuma ainda"}</b></p>
+    <label for="aLembrarBackup">Me lembrar de fazer cópia</label>
+    <select id="aLembrarBackup" data-aj="lembrarBackup">${[[0, "Nunca"], [3, "A cada 3 dias"], [7, "Toda semana"], [15, "A cada 15 dias"], [30, "Todo mês"]].map(([n, t]) => `<option value="${n}"${sel(Number(E.lembrarBackup) === n)}>${t}</option>`).join("")}</select>
     <div class="acoes">
       <button class="botao" data-acao="backup">${icone("baixar")} Baixar cópia</button>
       <label class="botao claro" for="arquivoBackup">Restaurar de um arquivo</label>
     </div>
+    <div class="acoes"><button class="chip perigo" data-acao="apagarTudo">${icone("lixo")} Apagar tudo deste aparelho</button></div>
   </section>`;
 }

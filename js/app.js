@@ -2,8 +2,8 @@
 // #rota-<id>, #custos, #custo-novo, #motoristas, #pagar-<id>...) e reage aos toques.
 
 import { carregar, salvar, vazio, novoId, normalizar } from "./dados.js";
-import { telaInicio, telaRotas, telaRota, telaCustos, telaCusto, telaMotoristas, telaMotorista, telaPagar, telaAjustes, esc } from "./telas.js";
-import { CATEGORIAS, centavos, reais, paraCampo, hojeISO, somaDias, somaMes, mesDe, vencimento, dataCurta } from "./calc.js";
+import { telaInicio, telaRotas, telaRota, telaCustos, telaCusto, telaMotoristas, telaMotorista, telaPagar, telaAjustes, esc, CORES } from "./telas.js";
+import { centavos, reais, paraCampo, hojeISO, somaDias, somaMes, mesDe, vencimento, dataCurta } from "./calc.js";
 import { arquivoAgenda, arquivoUmDia, linkGoogle } from "./agenda.js";
 
 let E = carregar() || vazio();
@@ -22,6 +22,16 @@ function rota() {
   const h = location.hash.slice(1) || "inicio";
   const i = h.indexOf("-");
   return i < 0 ? [h, ""] : [h.slice(0, i), h.slice(i + 1)];
+}
+
+// ---------- Aparência (Ajustes): cor de destaque e tamanho da letra ----------
+function aplicarAparencia() {
+  const c = CORES[E.cor] || CORES.laranja;
+  const r = document.documentElement.style;
+  r.setProperty("--destaque", c.cor);
+  r.setProperty("--destaque-escuro", c.escuro);
+  r.setProperty("--sobre", c.sobre);
+  r.zoom = { normal: 1, grande: 1.12, maior: 1.25 }[E.letra] || 1;
 }
 
 // ---------- Desenhar ----------
@@ -45,7 +55,7 @@ function desenhar() {
     html = c ? telaCusto(E, c, id === "novo") : naoAchei("#custos");
   } else if (tela === "motoristas") html = telaMotoristas(E, hoje);
   else if (tela === "motorista") {
-    const m = id === "novo" ? { nome: "", freq: "semanal", dia: 5, dias: [5], ativo: true, valorRota: 0 } : motorista(id);
+    const m = id === "novo" ? { nome: "", dias: [5], ativo: true, ...E.padrao } : motorista(id);
     html = m ? telaMotorista(E, m, id === "novo", hoje) : naoAchei("#motoristas");
   } else if (tela === "pagar") {
     const m = motorista(id);
@@ -113,6 +123,7 @@ function textoRecibo(p) {
   if (p.desconto) linhas.push(`Vale / desconto: − ${reais(p.desconto)}`);
   linhas.push("", `Total pago: ${reais(p.valor)}`);
   if (p.obs) linhas.push(p.obs);
+  if (E.rodape) linhas.push("", E.rodape);
   return linhas.join("\n");
 }
 function mostrarRecibo(p) {
@@ -254,7 +265,7 @@ const acoes = {
     const v = vencimento(E, m, hoje);
     const data = porRota ? (v.total ? v.data : hoje) : null;
     painel(`<h2>Lembrete: pagar ${esc(m.nome)}</h2>
-      <p>${porRota ? `Quem recebe no dia de cada rota não tem dia fixo: o lembrete é de um dia só (${dataCurta(data)}).` : "O lembrete se repete em todo dia de pagamento, às " + esc(E.hora) + ", e avisa também um dia antes."}</p>
+      <p>${porRota ? `Quem recebe no dia de cada rota não tem dia fixo: o lembrete é de um dia só (${dataCurta(data)}).` : "O lembrete se repete em todo dia de pagamento, às " + esc(E.hora) + (E.avisos.vespera || E.avisos.doisDias ? ", e avisa também antes, como está nos Ajustes." : ".")}</p>
       <div class="acoes coluna">
         <button class="botao" data-acao="baixarAgenda" data-id="${m.id}">Agenda Samsung (baixar arquivo)</button>
         <a class="botao claro" href="${esc(linkGoogle(m, { hoje, hora: E.hora, data }))}" target="_blank" rel="noopener">Abrir no Google Agenda</a>
@@ -265,15 +276,15 @@ const acoes = {
     const m = motorista(b.dataset.id);
     const hoje = hojeISO();
     const texto = m.freq === "rota"
-      ? arquivoUmDia({ titulo: `Pagar ${m.nome}`, data: (() => { const v = vencimento(E, m, hoje); return v.total ? v.data : hoje; })(), hora: E.hora })
-      : arquivoAgenda([m], { hoje, hora: E.hora, empresa: E.empresa });
+      ? arquivoUmDia({ titulo: `Pagar ${m.nome}`, data: (() => { const v = vencimento(E, m, hoje); return v.total ? v.data : hoje; })(), hora: E.hora, avisos: E.avisos })
+      : arquivoAgenda([m], { hoje, hora: E.hora, empresa: E.empresa, avisos: E.avisos });
     baixar(`pagar-${arquivoNome(m.nome)}.ics`, texto, "text/calendar");
     avisar("Arquivo baixado. Abra e escolha a Agenda.");
   },
   agendaTodos() {
     const lista = E.motoristas.filter((m) => m.ativo && m.freq !== "rota");
     if (!lista.length) return avisar("Ninguém com dia fixo de pagamento.");
-    baixar("pagamentos-motoristas.ics", arquivoAgenda(lista, { hoje: hojeISO(), hora: E.hora, empresa: E.empresa }), "text/calendar");
+    baixar("pagamentos-motoristas.ics", arquivoAgenda(lista, { hoje: hojeISO(), hora: E.hora, empresa: E.empresa, avisos: E.avisos }), "text/calendar");
     const fora = E.motoristas.filter((m) => m.ativo && m.freq === "rota").length;
     avisar(`Lembretes de ${lista.length} motorista(s) baixados.${fora ? ` ${fora} recebe(m) por rota: faça o lembrete de cada um.` : ""}`);
   },
@@ -308,7 +319,29 @@ const acoes = {
   },
 
   // --- ajustes ---
+  catAdd(b) {
+    E.categorias[b.dataset.tipo].push("Nova categoria");
+    guardar(); desenhar();
+    const el = $(`cat-${b.dataset.tipo}-${E.categorias[b.dataset.tipo].length - 1}`);
+    el?.focus(); el?.select();
+  },
+  catTira(b) {
+    const l = E.categorias[b.dataset.tipo];
+    if (l.length > 1) l.splice(Number(b.dataset.i), 1);
+    guardar(); desenhar();
+  },
+  async apagarTudo() {
+    if (!(await confirmar("Apagar TODOS os dados deste aparelho (motoristas, rotas, custos, pagamentos e ajustes)? Não tem volta. Se quiser guardar, baixe a cópia antes.", "Apagar tudo"))) return;
+    E = vazio();
+    guardar(); aplicarAparencia();
+    location.hash = "#inicio";
+    desenhar();
+    avisar("Tudo apagado.");
+  },
   backup() {
+    E.ultimoBackup = hojeISO();
+    guardar();
+    if (rota()[0] === "inicio" || rota()[0] === "ajustes") setTimeout(desenhar, 300);
     baixar(`controle-de-rotas-${hojeISO()}.json`, JSON.stringify(E, null, 1), "application/json");
     avisar("Cópia baixada. Guarde no Drive ou mande para o outro aparelho.");
   },
@@ -339,7 +372,16 @@ app.addEventListener("input", (e) => {
     if (!rascunhoNovo) guardar();
   } else if (el.id === "pBonus" || el.id === "pDesc") totalPagar();
   else if (el.id === "aEmpresa") { E.empresa = el.value; guardar(); }
+  else if (el.id === "aRodape") { E.rodape = el.value; guardar(); }
+  else if (el.dataset.cat) { E.categorias[el.dataset.cat][Number(el.dataset.i)] = el.value; guardar(); }
+  else if (el.dataset.aj && "dinheiro" in el.dataset) { definir(el.dataset.aj, centavos(el.value)); guardar(); }
 });
+
+// Ajustes com caminho (data-aj="avisos.vespera"): caixinhas e menus.
+function definir(caminho, valor) {
+  const [a, b] = caminho.split(".");
+  if (b) E[a][b] = valor; else E[a] = valor;
+}
 
 app.addEventListener("change", (e) => {
   const el = e.target;
@@ -362,13 +404,22 @@ app.addEventListener("change", (e) => {
     if (!rascunhoNovo) guardar();
   } else if (el.name === "cTipo") {
     const tipo = el.value;
-    $("cCat").innerHTML = CATEGORIAS[tipo].map((x) => `<option>${esc(x)}</option>`).join("");
+    $("cCat").innerHTML = E.categorias[tipo].map((x) => `<option>${esc(x)}</option>`).join("");
     if (rota()[1] === "novo") $("cRepete").checked = tipo === "fixo";
   } else if (el.id === "cMot") $("cReemb").closest("label").hidden = !el.value;
   else if (el.id === "cRepete") $("cFimCaixa").hidden = !el.checked;
   else if (el.id === "mFreq") $("formMot").dataset.freq = el.value;
   else if (el.closest("#formPagar")) totalPagar();
-  else if (el.id === "aHora") { E.hora = el.value || "08:00"; guardar(); avisar("Hora salva. Refaça os lembretes para valer na agenda."); }
+  else if (el.dataset.aj && !("dinheiro" in el.dataset)) {
+    const v = el.type === "checkbox" ? el.checked : /^(diasBreve|padrao\.dia|lembrarBackup)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
+    definir(el.dataset.aj, v);
+    guardar();
+    if (el.dataset.aj === "padrao.freq") $("formPadrao").dataset.freq = el.value;
+    if (el.dataset.aj.startsWith("avisos")) avisar("Salvo. Refaça os lembretes para valer na agenda.");
+  } else if (el.name === "aLetra" || el.name === "aCor") {
+    E[el.name === "aLetra" ? "letra" : "cor"] = el.value;
+    guardar(); aplicarAparencia();
+  } else if (el.id === "aHora") { E.hora = el.value || "08:00"; guardar(); avisar("Hora salva. Refaça os lembretes para valer na agenda."); }
 });
 
 // Restaurar backup (o campo de arquivo fica no index.html, fora das telas)
@@ -381,7 +432,7 @@ $("arquivoBackup").addEventListener("change", async (e) => {
     const msg = `Trocar os dados deste aparelho pela cópia (${novo.motoristas.length} motorista(s), ${novo.rotas.length} rota(s), ${novo.custos.length} custo(s))? O que está aqui agora será substituído.`;
     if (!(await confirmar(msg, "Restaurar"))) return;
     E = novo;
-    guardar();
+    guardar(); aplicarAparencia();
     location.hash = "#inicio";
     desenhar();
     avisar("Cópia restaurada.");
@@ -399,4 +450,5 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+aplicarAparencia();
 desenhar();

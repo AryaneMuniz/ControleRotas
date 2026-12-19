@@ -13,15 +13,39 @@
 //   pagamentos: [{ id, motoristaId, data, valor, rotas: [ids], custos: [ids], bonus, desconto, obs }]
 // }
 
+import { CATEGORIAS } from "./calc.js";
+
 const CHAVE = "controleRotas.v1";
 
+// Ajustes (tela Ajustes). Tudo tem um padrão, e backup antigo ganha os que faltarem.
+export function padroes() {
+  return {
+    avisos: { noDia: true, vespera: true, doisDias: false }, // alarmes do lembrete na agenda
+    diasBreve: 3,                                           // "em breve" = faltam até N dias
+    campos: { cobrado: true, km: true, paradas: true, obs: true }, // campos da rota
+    categorias: structuredClone(CATEGORIAS),
+    padrao: { freq: "semanal", dia: 5, valorRota: 0 },      // motorista novo já vem assim
+    rodape: "",                                             // texto no fim do recibo
+    letra: "normal",                                        // normal | grande | maior
+    cor: "laranja",                                         // cor de destaque
+    lembrarBackup: 7,                                       // avisar se ficar N dias sem cópia (0 = nunca)
+    ultimoBackup: "",                                       // dia da última cópia baixada
+  };
+}
+
 export function vazio() {
-  return { versao: 1, empresa: "", hora: "08:00", motoristas: [], rotas: [], custos: [], pagamentos: [] };
+  return { versao: 1, empresa: "", hora: "08:00", ...padroes(), motoristas: [], rotas: [], custos: [], pagamentos: [] };
 }
 
 export function normalizar(e) {
   if (!e || typeof e !== "object" || !Array.isArray(e.motoristas)) throw new Error("Esse arquivo não é um backup do Controle de Rotas.");
+  const p = padroes();
   const n = { ...vazio(), ...e };
+  for (const k of ["avisos", "campos", "padrao"]) n[k] = { ...p[k], ...(e[k] || {}) };
+  n.categorias = {
+    fixo: Array.isArray(e.categorias?.fixo) && e.categorias.fixo.length ? e.categorias.fixo : p.categorias.fixo,
+    variavel: Array.isArray(e.categorias?.variavel) && e.categorias.variavel.length ? e.categorias.variavel : p.categorias.variavel,
+  };
   for (const k of ["motoristas", "rotas", "custos", "pagamentos"]) if (!Array.isArray(n[k])) n[k] = [];
   n.rotas.forEach((r) => { r.paradas ??= []; r.status ??= "planejada"; });
   n.motoristas.forEach((m) => { m.ativo = m.ativo !== false; m.freq ??= "semanal"; });

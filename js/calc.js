@@ -127,7 +127,8 @@ export function vencimento(E, m, hoje) {
   const base = [...p.rotas.map((r) => r.data), ...p.custos.map((c) => c.data)].sort()[0];
   const data = proximoDia(m, base);
   const n = diasEntre(hoje, data);
-  const status = n < 0 ? "atrasado" : n === 0 ? "hoje" : n <= 3 ? "breve" : "futuro";
+  const breve = Number.isFinite(Number(E.diasBreve)) ? Number(E.diasBreve) : 3; // Ajustes
+  const status = n < 0 ? "atrasado" : n === 0 ? "hoje" : n <= breve ? "breve" : "futuro";
   return { ...p, status, data };
 }
 

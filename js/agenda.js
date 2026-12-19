@@ -18,8 +18,19 @@ export function regra(m) {
 const limpa = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/[;,]/g, (c) => "\\" + c).replace(/\r?\n/g, "\\n");
 const compacta = (iso, hora) => iso.replace(/-/g, "") + "T" + hora.replace(":", "") + "00";
 
-// Um evento (VEVENT) para um motorista. hora = "08:00". Alarme na hora e 1 dia antes.
-function evento(m, hoje, hora, empresa, carimbo) {
+// Alarmes conforme os Ajustes: na hora, 1 dia antes, 2 dias antes (padrão: na hora + 1 dia antes).
+function alarmes(titulo, avisos = { noDia: true, vespera: true }) {
+  const l = [];
+  const um = (gatilho, texto) => l.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${limpa(texto)}`, `TRIGGER:${gatilho}`, "END:VALARM");
+  if (avisos.noDia) um("PT0M", titulo);
+  if (avisos.vespera) um("-P1D", "Amanhã: " + titulo);
+  if (avisos.doisDias) um("-P2D", "Em 2 dias: " + titulo);
+  if (!l.length) um("PT0M", titulo); // sem nenhum marcado, avisa pelo menos na hora
+  return l;
+}
+
+// Um evento (VEVENT) para um motorista. hora = "08:00".
+function evento(m, hoje, hora, empresa, carimbo, avisos) {
   const r = regra(m);
   const inicio = proximoDia(m, hoje);
   const [h, min] = hora.split(":").map(Number);
@@ -35,17 +46,16 @@ function evento(m, hoje, hora, empresa, carimbo) {
     ...(r ? [`RRULE:${r}`] : []),
     `SUMMARY:${limpa(titulo)}`,
     `DESCRIPTION:${limpa(texto)}`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${limpa(titulo)}`, "TRIGGER:PT0M", "END:VALARM",
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${limpa("Amanhã: " + titulo)}`, "TRIGGER:-P1D", "END:VALARM",
+    ...alarmes(titulo, avisos),
     "END:VEVENT",
   ];
 }
 
 // Arquivo .ics com um ou vários motoristas. A agenda abre e pergunta onde salvar.
-export function arquivoAgenda(motoristas, { hoje, hora = "08:00", empresa = "", agora = new Date() }) {
+export function arquivoAgenda(motoristas, { hoje, hora = "08:00", empresa = "", avisos, agora = new Date() }) {
   const carimbo = agora.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Controle de Rotas//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
-  for (const m of motoristas) linhas.push(...evento(m, hoje, hora, empresa, carimbo));
+  for (const m of motoristas) linhas.push(...evento(m, hoje, hora, empresa, carimbo, avisos));
   linhas.push("END:VCALENDAR");
   return linhas.join("\r\n") + "\r\n";
 }
@@ -62,7 +72,7 @@ export function linkGoogle(m, { hoje, hora = "08:00", data }) {
 }
 
 // Lembrete de um dia só (para quem recebe "no dia de cada rota" ou um pagamento atrasado).
-export function arquivoUmDia({ titulo, data, hora = "08:00", agora = new Date() }) {
+export function arquivoUmDia({ titulo, data, hora = "08:00", avisos, agora = new Date() }) {
   const carimbo = agora.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Controle de Rotas//PT-BR", "METHOD:PUBLISH",
@@ -72,7 +82,7 @@ export function arquivoUmDia({ titulo, data, hora = "08:00", agora = new Date() 
     `DTSTART:${compacta(data, hora)}`,
     `DTEND:${compacta(data, hora.slice(0, 3) + "30")}`,
     `SUMMARY:${limpa(titulo)}`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${limpa(titulo)}`, "TRIGGER:PT0M", "END:VALARM",
+    ...alarmes(titulo, avisos),
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n") + "\r\n";
 }
