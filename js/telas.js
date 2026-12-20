@@ -51,7 +51,7 @@ export function telaInicio(E, hoje, mes) {
   ${semCopia ? `
   <section class="bloco aviso-copia">
     <p><b>Faça uma cópia de segurança.</b> ${E.ultimoBackup ? `A última foi ${quando(E.ultimoBackup, hoje)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
-    <button class="botao pequeno" data-acao="backup">${icone("baixar")} Baixar cópia agora</button>
+    <button class="botao pequeno" data-acao="backup">${icone("baixar")} Salvar cópia agora</button>
   </section>` : ""}
   ${vazioTudo ? `
   <section class="bloco boas-vindas">
@@ -434,12 +434,13 @@ export function telaAjustes(E) {
 
   <section class="bloco">
     <h2>Cópia de segurança</h2>
-    <p class="dica">Os dados ficam só neste aparelho. Para usar no celular e no tablet, baixe a cópia em um e restaure no outro. Guarde a cópia no Drive ou mande para você no WhatsApp.</p>
+    <p class="dica">Os dados ficam só neste aparelho. "Salvar cópia" abre o menu de compartilhar: mande para o Drive ou para você mesmo no WhatsApp.</p>
+    <p class="dica"><b>Celular e tablet:</b> cada um guarda os seus dados. Para passar tudo de um para o outro: no aparelho que está em dia, toque em Salvar cópia e mande para você no WhatsApp; no outro, baixe o arquivo do WhatsApp e toque em Restaurar de um arquivo. A cópia substitui o que estava no aparelho que recebe.</p>
     <p>Última cópia: <b>${E.ultimoBackup ? E.ultimoBackup.split("-").reverse().join("/") : "nenhuma ainda"}</b></p>
     <label for="aLembrarBackup">Me lembrar de fazer cópia</label>
     <select id="aLembrarBackup" data-aj="lembrarBackup">${[[0, "Nunca"], [3, "A cada 3 dias"], [7, "Toda semana"], [15, "A cada 15 dias"], [30, "Todo mês"]].map(([n, t]) => `<option value="${n}"${sel(Number(E.lembrarBackup) === n)}>${t}</option>`).join("")}</select>
     <div class="acoes">
-      <button class="botao" data-acao="backup">${icone("baixar")} Baixar cópia</button>
+      <button class="botao" data-acao="backup">${icone("baixar")} Salvar cópia</button>
       <label class="botao claro" for="arquivoBackup">Restaurar de um arquivo</label>
     </div>
     <div class="acoes"><button class="chip perigo" data-acao="apagarTudo">${icone("lixo")} Apagar tudo deste aparelho</button></div>

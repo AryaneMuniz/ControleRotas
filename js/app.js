@@ -5,6 +5,7 @@ import { carregar, salvar, vazio, novoId, normalizar } from "./dados.js";
 import { telaInicio, telaRotas, telaRota, telaCustos, telaCusto, telaMotoristas, telaMotorista, telaPagar, telaAjustes, esc, CORES } from "./telas.js";
 import { centavos, reais, paraCampo, hojeISO, somaDias, somaMes, mesDe, vencimento, dataCurta } from "./calc.js";
 import { arquivoAgenda, arquivoUmDia, linkGoogle } from "./agenda.js";
+import { pedirPermanencia, salvarCopia } from "./copia.js";
 
 let E = carregar() || vazio();
 const app = document.getElementById("app");
@@ -339,12 +340,13 @@ const acoes = {
     desenhar();
     avisar("Tudo apagado.");
   },
-  backup() {
+  async backup() {
+    const r = await salvarCopia(`controle-de-rotas-${hojeISO()}.json`, JSON.stringify(E, null, 1));
+    if (r === "cancelado") return;
     E.ultimoBackup = hojeISO();
     guardar();
-    if (rota()[0] === "inicio" || rota()[0] === "ajustes") setTimeout(desenhar, 300);
-    baixar(`controle-de-rotas-${hojeISO()}.json`, JSON.stringify(E, null, 1), "application/json");
-    avisar("Cópia baixada. Guarde no Drive ou mande para o outro aparelho.");
+    if (rota()[0] === "inicio" || rota()[0] === "ajustes") desenhar();
+    avisar(r === "compartilhado" ? "Cópia salva." : "Cópia baixada. Guarde no Drive ou mande para o outro aparelho.");
   },
 };
 
@@ -450,6 +452,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && ["inicio", "motoristas", "rotas"].includes(rota()[0])) desenhar();
 });
 
+pedirPermanencia();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 aplicarAparencia();
 desenhar();
