@@ -1,7 +1,7 @@
 // sw.js — guarda uma cópia do CÓDIGO do app no aparelho para abrir sem internet (na estrada).
 // Não mexe nos dados (localStorage). "Rede primeiro": com internet, pega a versão nova.
 
-const CACHE = "controle-rotas-v4"; // mudou a lista de arquivos? suba o número
+const CACHE = "controle-rotas-v5"; // mudou a lista de arquivos? suba o número
 
 const ARQUIVOS = [
   "./",
@@ -12,6 +12,7 @@ const ARQUIVOS = [
   "./js/telas.js",
   "./js/calc.js",
   "./js/copia.js",
+  "./js/relatorio.js",
   "./js/agenda.js",
   "./js/dados.js",
   "./js/icones.js",

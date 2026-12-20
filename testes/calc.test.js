@@ -121,3 +121,39 @@ test("resumo por motorista", async () => {
   assert.deepEqual([l[0].rotas, l[0].km, l[0].ganhou, l[0].pago, l[0].aPagar], [2, 75, 22000, 10000, 14500]);
   assert.deepEqual([l[1].rotas, l[1].ganhou, l[1].aPagar], [0, 0, 9000]);
 });
+
+test("link do WhatsApp", async () => {
+  const { linkWhatsApp } = await import("../js/calc.js");
+  assert.equal(linkWhatsApp("(11) 98765-4321", "Oi, tudo bem?"), "https://wa.me/5511987654321?text=Oi%2C%20tudo%20bem%3F");
+  assert.equal(linkWhatsApp("+55 11 98765-4321", "a"), "https://wa.me/5511987654321?text=a");
+  assert.equal(linkWhatsApp("", "a b"), "https://wa.me/?text=a%20b");
+});
+
+test("custo por km", async () => {
+  const { resumoMes } = await import("../js/calc.js");
+  const E = {
+    rotas: [{ id: "r", data: "2026-12-02", status: "feita", valorMotorista: 10000, valorCobrado: 30000, km: 100 }],
+    custos: [{ id: "c", data: "2026-12-03", tipo: "variavel", cat: "Combustível", valor: 5000 }],
+  };
+  const r = resumoMes(E, "2026-12");
+  assert.deepEqual([r.custoKm, r.combustivelKm, r.recebidoKm, r.combustivel], [150, 50, 300, 5000]);
+});
+
+test("relatório do mês", async () => {
+  const { relatorioMes } = await import("../js/relatorio.js");
+  const E = {
+    empresa: "Entregas <Teste>", campos: { cobrado: true, km: true },
+    motoristas: [{ id: "m1", nome: "Zeca", ativo: true }],
+    rotas: [{ id: "r1", nome: "Centro", motoristaId: "m1", data: "2026-12-02", status: "feita", valorMotorista: 10000, valorCobrado: 30000, km: 100 },
+            { id: "r2", nome: "Antiga", motoristaId: "m1", data: "2026-11-02", status: "feita", valorMotorista: 9000, valorCobrado: 0, km: 10 }],
+    custos: [{ id: "c1", data: "2026-12-03", tipo: "variavel", cat: "Combustível", valor: 5000 }],
+    pagamentos: [{ id: "p1", motoristaId: "m1", data: "2026-12-05", valor: 10000, rotas: ["r1"], custos: [] }],
+  };
+  const r = relatorioMes(E, "2026-12", "2026-12-20");
+  assert.equal(r.nome, "relatorio-rotas-dezembro-de-2026.html");
+  assert.match(r.html, /Entregas &lt;Teste&gt;/);
+  assert.match(r.html, /Centro/);
+  assert.doesNotMatch(r.html, /Antiga/);
+  assert.match(r.html, /R\$\s?150,00/);  // resultado 300 - 100 - 50
+  assert.doesNotMatch(r.html, /green|#0f0|#00ff00/i);
+});

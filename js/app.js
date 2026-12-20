@@ -3,9 +3,10 @@
 
 import { carregar, salvar, vazio, novoId, normalizar } from "./dados.js";
 import { telaInicio, telaRotas, telaRota, telaCustos, telaCusto, telaMotoristas, telaMotorista, telaPagar, telaAjustes, esc, CORES } from "./telas.js";
-import { centavos, reais, paraCampo, hojeISO, somaDias, somaMes, mesDe, vencimento, dataCurta } from "./calc.js";
+import { centavos, reais, paraCampo, hojeISO, somaDias, somaMes, mesDe, vencimento, dataCurta, linkWhatsApp } from "./calc.js";
 import { arquivoAgenda, arquivoUmDia, linkGoogle } from "./agenda.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
+import { relatorioMes } from "./relatorio.js";
 
 let E = carregar() || vazio();
 const app = document.getElementById("app");
@@ -131,7 +132,9 @@ function textoRecibo(p) {
 function mostrarRecibo(p) {
   painel(`<h2>Recibo</h2><pre id="reciboTxt">${esc(textoRecibo(p))}</pre>
     <div class="acoes"><button class="botao" data-acao="copiarRecibo">Copiar</button>
-    ${navigator.share ? `<button class="botao claro" data-acao="enviarRecibo">Enviar</button>` : ""}</div>`);
+    <a class="botao" href="${linkWhatsApp(motorista(p.motoristaId)?.tel, textoRecibo(p))}" target="_blank" rel="noopener">WhatsApp${motorista(p.motoristaId)?.tel ? ` de ${esc(motorista(p.motoristaId).nome.split(" ")[0])}` : ""}</a>
+    ${navigator.share ? `<button class="botao claro" data-acao="enviarRecibo">Outro app</button>` : ""}</div>
+    ${motorista(p.motoristaId)?.tel ? "" : `<p class="dica">Cadastre o telefone do motorista para o WhatsApp já abrir a conversa dele.</p>`}`);
 }
 
 // ---------- Total da tela Pagar ----------
@@ -339,6 +342,11 @@ const acoes = {
     location.hash = "#inicio";
     desenhar();
     avisar("Tudo apagado.");
+  },
+  relatorioMes() {
+    const r = relatorioMes(E, mesInicio, hojeISO());
+    baixar(r.nome, r.html, "text/html;charset=utf-8");
+    avisar("Relatório baixado. Abra o arquivo para ver ou imprimir.");
   },
   async backup() {
     const r = await salvarCopia(`controle-de-rotas-${hojeISO()}.json`, JSON.stringify(E, null, 1));

@@ -162,7 +162,13 @@ export function resumoMes(E, mes) {
   for (const c of custos) porCategoria[c.cat] = (porCategoria[c.cat] || 0) + c.valor;
   if (motoristas) porCategoria["Motoristas"] = motoristas;
   const km = rotas.reduce((s, r) => s + (Number(r.km) || 0), 0);
+  const combustivel = custos.filter((c) => /combust/i.test(c.cat || "")).reduce((s, c) => s + c.valor, 0);
+  const gastos = motoristas + fixos + variaveis;
   return {
+    combustivel,
+    custoKm: km ? Math.round(gastos / km) : 0,            // centavos por km (tudo que saiu ÷ km)
+    combustivelKm: km ? Math.round(combustivel / km) : 0, // centavos por km só de combustível
+    recebidoKm: km ? Math.round(recebido / km) : 0,
     rotas: rotas.length, km, recebido, motoristas, fixos, variaveis,
     gastos: motoristas + fixos + variaveis,
     resultado: recebido - motoristas - fixos - variaveis,
@@ -187,4 +193,12 @@ export function porMotorista(E, mes) {
   })
     .filter((x) => x.m.ativo || x.rotas || x.pago || x.aPagar)
     .sort((a, b) => b.aPagar - a.aPagar || a.m.nome.localeCompare(b.m.nome, "pt-BR"));
+}
+
+// Link do WhatsApp com o texto pronto. Com telefone, abre direto a conversa
+// (número brasileiro sem o 55 ganha o 55); sem telefone, o WhatsApp pede para escolher o contato.
+export function linkWhatsApp(tel, texto) {
+  let n = String(tel || "").replace(/\D/g, "");
+  if (n.length === 10 || n.length === 11) n = "55" + n;
+  return `https://wa.me/${n.length >= 12 ? n : ""}?text=${encodeURIComponent(texto)}`;
 }

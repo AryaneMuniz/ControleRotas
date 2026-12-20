@@ -80,12 +80,20 @@ export function telaInicio(E, hoje, mes) {
       ? `<div class="resultado"><span>Resultado do mês</span><b class="${r.resultado < 0 ? "neg" : ""}">${reais(r.resultado)}</b>`
       : `<div class="resultado"><span>Gasto no mês</span><b>${reais(r.gastos)}</b>`}
       <small>${r.rotas} rota(s) feita(s)${r.km && E.campos.km ? ` · ${r.km.toLocaleString("pt-BR")} km` : ""}</small></div>
+    ${E.campos.km && r.km ? `
+    <div class="por-km">
+      <div><b>${reais(r.custoKm)}</b><span>custo por km</span></div>
+      ${E.campos.cobrado ? `<div><b>${reais(r.recebidoKm)}</b><span>recebido por km</span></div>` : ""}
+      <div><b>${reais(r.combustivelKm)}</b><span>combustível por km</span></div>
+    </div>
+    ${E.campos.cobrado && r.recebidoKm < r.custoKm ? `<p class="alerta-km">Neste mês cada km custou mais do que rendeu.</p>` : ""}` : ""}
     ${E.campos.cobrado ? linha("Recebido das rotas", r.recebido, "c-rec") : ""}
     ${linha("Motoristas", r.motoristas, "c-mot")}
     ${linha("Custos fixos", r.fixos, "c-fix")}
     ${linha("Custos variáveis", r.variaveis, "c-var")}
     ${r.porCategoria.length ? `<h3>Para onde foi o dinheiro</h3>
       ${r.porCategoria.map(([cat, v]) => `<div class="barra-linha fina"><span>${esc(cat)}</span><b>${reais(v)}</b><i class="c-mot" style="width:${(v / r.porCategoria[0][1]) * 100}%"></i></div>`).join("")}` : ""}
+    <button class="botao claro bt-relatorio" data-acao="relatorioMes">${icone("baixar")} Baixar relatório de ${nomeMes(mes).toLowerCase()}</button>
   </section>
 
   ${pm.length ? `

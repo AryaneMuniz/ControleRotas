@@ -236,3 +236,11 @@ dialog pre { white-space: pre-wrap; font: 15px/1.5 "Barlow", sans-serif; backgro
   body[data-tela=ajustes] main > .topo { column-span: all; }
   .abas { padding-inline: max(6px, calc((100vw - 760px) / 2)); }
 }
+
+/* ---------- Custo por km ---------- */
+.por-km { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.por-km div { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; }
+.por-km b { display: block; font-size: 18px; }
+.por-km span { font-size: 13px; color: var(--apagado); }
+.alerta-km { color: var(--destaque); font-weight: 700; margin: 6px 0 0; }
+.bt-relatorio { margin-top: 14px; width: 100%; justify-content: center; }
